@@ -1,6 +1,6 @@
 // The native module: two calls from app.ts.
 //
-//   publishToday {title, artist, uri, artworkUrl}
+//   publishToday {title, artist, uri, artworkUrl, clientId, redirectUri}
 //     Keeps today's album in UserDefaults, where the CarPlay scene
 //     (CarPlayScene.swift) can read it without running the app's
 //     TypeScript in the car.
@@ -27,17 +27,26 @@ import SpotifyiOS
 enum TodayAlbumStore {
     private static let key = "todayAlbum"
 
-    static func save(title: String, artist: String, uri: String, artworkUrl: String) {
+    static func save(title: String, artist: String, uri: String, artworkUrl: String,
+                     clientId: String, redirectUri: String) {
+        // The client ID and redirect URI are not secrets; they ride along
+        // so the CarPlay scene can configure App Remote without the phone
+        // app's TypeScript. The access token deliberately does not: it
+        // stays in the OAuth store, so a CarPlay tap still needs the
+        // phone app to have connected Spotify (see PLAN.md).
         UserDefaults.standard.set(
-            ["title": title, "artist": artist, "uri": uri, "artworkUrl": artworkUrl],
+            ["title": title, "artist": artist, "uri": uri, "artworkUrl": artworkUrl,
+             "clientId": clientId, "redirectUri": redirectUri],
             forKey: key)
     }
 
-    static var current: (title: String, artist: String, uri: String, artworkUrl: String)? {
+    static var current: (title: String, artist: String, uri: String, artworkUrl: String,
+                         clientId: String, redirectUri: String)? {
         guard let saved = UserDefaults.standard.dictionary(forKey: key) as? [String: String],
               let title = saved["title"], let uri = saved["uri"], !uri.isEmpty
         else { return nil }
-        return (title, saved["artist"] ?? "", uri, saved["artworkUrl"] ?? "")
+        return (title, saved["artist"] ?? "", uri, saved["artworkUrl"] ?? "",
+                saved["clientId"] ?? "", saved["redirectUri"] ?? "")
     }
 }
 
@@ -49,7 +58,9 @@ final class SpotifyPlayerModule: ExactModule {
                 title: request["title"] as? String ?? "",
                 artist: request["artist"] as? String ?? "",
                 uri: request["uri"] as? String ?? "",
-                artworkUrl: request["artworkUrl"] as? String ?? "")
+                artworkUrl: request["artworkUrl"] as? String ?? "",
+                clientId: request["clientId"] as? String ?? "",
+                redirectUri: request["redirectUri"] as? String ?? "")
             reply.send(["status": "ok"])
         case "playAlbum":
             SpotifyRemote.shared.play(

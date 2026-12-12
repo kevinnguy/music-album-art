@@ -34,8 +34,10 @@ whether notes are sent and whether to keep a diary; under `never`, skip all of t
 
 Music Album Art: one saved Spotify album a day, Exact phone app plus a
 native module (`modules/apple/SpotifyPlayer.swift`, App Remote playback;
-`modules/apple/CarPlayScene.swift`, the dormant CarPlay scene — Exact
-cannot declare a CarPlay scene/entitlement yet, see PLAN.md). Sign-in is
+`modules/apple/CarPlayScene.swift`, the CarPlay scene, activated by the
+local Exact patch in `patches/exact-carplay.patch` + `host.ios.carPlayAudio`
+in app.json — see PLAN.md; a real car still needs Apple's entitlement
+grant). Sign-in is
 OAuth PKCE via `@exact/oauth`; the Client ID lives in `config.ts` and no
 client secret ever goes in this repo. The picker is pure and unit-tested
 (`picker.ts`, `bun test picker.test.ts`). Swift here is compiled only on

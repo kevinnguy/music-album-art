@@ -2,33 +2,31 @@
 // through the Spotify app. No browsing, no search, nothing to read while
 // driving.
 //
-// DORMANT, and why: a CarPlay audio app needs two things in the built
-// bundle that Exact cannot declare yet (checked 2026-12-12 against the
-// pinned Exact commit and expo/exact main, where rules/DEFERRED.md says
-// "Templates (CarPlay apps) await their own RFC"):
-//   1. A UIApplicationSceneManifest entry naming this delegate under
-//      CPTemplateApplicationSceneSessionRoleApplication. Exact refuses
-//      Apple-namespace Info.plist keys, so app.json cannot add it.
-//   2. The com.apple.developer.carplay-audio entitlement. Exact admits no
-//      host.ios.entitlements keys at all, and Apple must grant the
-//      entitlement to the App ID besides (paid developer membership).
-// Until Exact grows that support (or the bundle is post-processed before
-// signing), this delegate never runs — but it compiles as part of the
-// native module, so the day the manifest entry lands, the scene is here.
+// ACTIVATION: Exact cannot declare a CarPlay scene yet (expo/exact
+// rules/DEFERRED.md: "Templates (CarPlay apps) await their own RFC"), so
+// this app carries a local Exact patch — patches/exact-carplay.patch,
+// applied to the Exact checkout — that adds a gated
+// host.ios.carPlayAudio opt-in: the scene-manifest entry naming this
+// delegate, the com.apple.developer.carplay-audio entitlement, and an
+// app-delegate branch that loads the module artifact and hands the
+// CarPlay role to this class. With the patch applied, the CarPlay
+// Simulator shows this scene; a real car additionally needs Apple to
+// grant the entitlement to the App ID (paid developer membership).
+// Without the patch, the delegate compiles but never runs.
 //
 // The scene reads today's album from UserDefaults (written by the
 // publishToday native call whenever the phone app resolves the day), so
 // it needs no TypeScript, no network and no sign-in in the car. The
-// client ID / redirect / token for App Remote are the open seam: they
-// live in the phone app's config and secret store, and how a CarPlay
-// scene should receive them is part of the Exact RFC this waits on.
-// For now the tap answers through SpotifyRemote with empty credentials,
-// which fails plainly rather than pretending.
+// client ID and redirect URI ride along in that store (not secrets);
+// the access token does not, so a tap can still fail plainly until the
+// phone app has connected Spotify and App Remote holds a session —
+// the remaining open seam (see PLAN.md).
 import Foundation
 #if os(iOS)
 import CarPlay
 import UIKit
 
+@objc(CarPlaySceneDelegate)
 final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
     private var interfaceController: CPInterfaceController?
 
@@ -55,7 +53,8 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
                 // See the header: credentials are the open seam, and
                 // the phone screen is where errors are explained.
                 SpotifyRemote.shared.play(
-                    uri: today.uri, clientId: "", redirectUri: "",
+                    uri: today.uri, clientId: today.clientId,
+                    redirectUri: today.redirectUri,
                     accessToken: "") { _ in }
                 completion()
             }

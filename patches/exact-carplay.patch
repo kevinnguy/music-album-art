@@ -1,0 +1,140 @@
+diff --git a/host/apple/Sources/ExactIOS/main.swift b/host/apple/Sources/ExactIOS/main.swift
+index 05af3f2a8..9bfd5740e 100644
+--- a/host/apple/Sources/ExactIOS/main.swift
++++ b/host/apple/Sources/ExactIOS/main.swift
+@@ -248,6 +248,22 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
+     }
+     #endif
+     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
++        #if os(iOS)
++        // host.ios.carPlayAudio: the CarPlay template scene is the app
++        // module's own delegate, not the phone scene's. The module artifact
++        // loads lazily after phone-scene activation, and a CarPlay-first
++        // launch may never activate that scene, so load it here first or
++        // the delegate class is not registered with the runtime.
++        if connectingSceneSession.role == .carTemplateApplication {
++            let directory = Bundle.main.privateFrameworksPath ?? Bundle.main.bundlePath
++            let wrapped = directory + "/ExactModules.framework/ExactModules"
++            let path = FileManager.default.fileExists(atPath: wrapped) ? wrapped : directory + "/libexact_modules.dylib"
++            _ = dlopen(path, RTLD_NOW)
++            let c = UISceneConfiguration(name: "CarPlay", sessionRole: connectingSceneSession.role)
++            c.delegateClass = NSClassFromString("CarPlaySceneDelegate") as? UISceneDelegate.Type ?? SceneDelegate.self
++            return c
++        }
++        #endif
+         let c = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+         c.delegateClass = SceneDelegate.self
+         return c
+diff --git a/host/apple/build.mjs b/host/apple/build.mjs
+index 6c789ba4a..48b064f5d 100644
+--- a/host/apple/build.mjs
++++ b/host/apple/build.mjs
+@@ -44,7 +44,7 @@ export { rebuildArgs };
+ import { appleConfig, buildCheckoutBins, composedModule, moduleSeam, moduleLibraryLinkArgs, packageCompiler, rosterProbe, rosterProbeMain, swiftRoot } from './compose.mjs';
+ import { associatedDomains, clipEntitlements, entitlementValue, grantEntitlements, grantEntitlementValues, macSigning, merchantEntitlement, signInEntitlement, signsGrant } from './presence.mjs';
+ import { writeDataKeys } from './data-keys.mjs';
+-import { adAttributionKeys, alternativeNames, backgroundKeys, callsKeys, mediaPlistKeys, firstFrameKeys, declaredOrigin, interfaceStyle, layoutDirection, localNetworking, memoryEntitlements, modulePlist, nfcKeys, startLocation, storeKeys, transportSecurity, updateActivation, withPackageKeys, withVendorKeys } from './plist.mjs';
++import { adAttributionKeys, alternativeNames, backgroundKeys, callsKeys, mediaPlistKeys, firstFrameKeys, declaredOrigin, interfaceStyle, layoutDirection, localNetworking, memoryEntitlements, carPlayEntitlements, modulePlist, nfcKeys, startLocation, storeKeys, transportSecurity, updateActivation, withPackageKeys, withVendorKeys } from './plist.mjs';
+ import { buildTestArms, compileFixtures, packageViewFixture, iosTestRuns, macTests, onlyClasses } from './xctest.mjs';
+ import { APPLE_STATIC_TREES, appIcon, appleRefusals, buildInfo, iosAssets, appleAssets, appleAssetCatalogInventory, copyNativeResources, signingOrder, helperEntitlements, plistFile, wrapFramework, signedGpuProduct, assertArchiveFrameworks } from './assets.mjs';
+ import { auditLaunchParts, launchModules, launchPartsObjects, launchServices, serviceArgs, writeLaunchParts } from './launch-parts.mjs';
+@@ -316,7 +316,7 @@ export const entitlements = (app, team = null, debuggable = true, reach = null,
+     ...(team ? { 'com.apple.developer.team-identifier': team } : {}),
+     ...(simulator && !team ? { 'keychain-access-groups': [prefixed, app.id] } : {}),
+     'get-task-allow': debuggable,
+-    ...Object.fromEntries([...browserEntitlements(app, distributed), ...memoryEntitlements(app)].map(key => [key, true])),
++    ...Object.fromEntries([...browserEntitlements(app, distributed), ...memoryEntitlements(app), ...carPlayEntitlements(app)].map(key => [key, true])),
+   };
+   // The clip (`clipParent`, the app's id) is its parent's App Clip: the parent's entitlements, the App Group and
+   // Keychain group of the parent's included (how a clip shares data with its app), under the clip's own
+@@ -410,7 +410,13 @@ export const infoPlist = (app, device = false, { executable = appleExecutableNam
+     MinimumOSVersion: ios.minimumOS ?? '17.0',
+     UIDeviceFamily: families,
+     UILaunchScreen: {},
+-    UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false },
++    UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false,
++      // host.ios.carPlayAudio: a CarPlay template scene beside the phone
++      // scene, its delegate the app module's @objc(CarPlaySceneDelegate).
++      ...(!tv && !clip && id === app.id && ios.carPlayAudio === true ? { UISceneConfigurations: {
++        CPTemplateApplicationSceneSessionRoleApplication: [
++          { UISceneConfigurationName: 'CarPlay', UISceneDelegateClassName: 'CarPlaySceneDelegate' },
++        ] } } : {}) },
+     ...(tv ? {} : { CADisableMinimumFrameDurationOnPhone: true }),
+   };
+   // An entry of either kind makes the app the group store's writer (`ExactWidgetKinds`, empty with activities
+@@ -653,7 +659,7 @@ async function main(args, lockHeld = false) {
+   let sha1 = unsigned ? '-' : device ? (() => {
+     ph = ipa ? null : phone(args.includes('--phone') ? args[args.indexOf('--phone') + 1] : undefined, { tv });
+     // Refuse missing widget groups or browser approval before building; final signing checks again.
+-    const required = [...browserEntitlements({ ...app, widgetTV: tv }, distribution), ...memoryEntitlements({ ...app, widgetTV: tv })];
++    const required = [...browserEntitlements({ ...app, widgetTV: tv }, distribution), ...memoryEntitlements({ ...app, widgetTV: tv }), ...carPlayEntitlements({ ...app, widgetTV: tv })];
+     const pair = widgets || (!tv && shareTargetOn(app.manifest.share_target, 'ios')) ? entryProfiles({ app, udid: ph?.udid, phoneName: ph?.name, required }) : null;
+     prof = pair?.app ?? profile(ph?.udid, app.id, required, { phoneName: ph?.name });
+     return identity(prof.team, { profiles: [prof, pair?.extension, pair?.share, ...(!tv && packaged.has('watch') ? watchProfiles({ app, udid: ph?.udid, like: prof }) : [])].filter(Boolean) });
+diff --git a/host/apple/bundle.mjs b/host/apple/bundle.mjs
+index 0b75c1ef2..296c82c68 100644
+--- a/host/apple/bundle.mjs
++++ b/host/apple/bundle.mjs
+@@ -12,7 +12,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
+ import { verifyBakeFiles } from '../../scripts/app.mjs';
+ import { unclaimedNote } from '../../scripts/links.mjs';
+ import { webRefusal, browserEntitlements } from './documents.mjs';
+-import { memoryEntitlements, alarmKeys } from './plist.mjs';
++import { memoryEntitlements, carPlayEntitlements, alarmKeys } from './plist.mjs';
+ import { listAssets } from '../web/serve.mjs';
+ import { appIcon, buildInfo, iosAssets, appleAssets, appleAssetsKey, bakedAssetInputs, copyNativeResources, IOS_RESOURCE_ROOT, iosBundleGrants, iosExecutableRefusal, shareIosResources, iconFiles, launchImageFiles, signingOrder, helperEntitlements, wrapFramework, assertArchiveFrameworks, plistFile } from './assets.mjs';
+ import { allows, profile, identity, embeddedProfile, installedProfiles } from './devices.mjs';
+@@ -317,7 +317,7 @@ export function assembleIOS({intents, shared, library, moduleLibraries = [], pac
+   }
+   // A grant's signing entitlement needs a profile that allows it, which a
+   // team wildcard never does for HealthKit (LLP 1069.008.000 D4).
+-  const required = appleReach?.entitlements ?? [], appRequired = [...required, ...browserEntitlements({ ...app, widgetTV: tv }, distribution), ...memoryEntitlements({ ...app, widgetTV: tv })];
++  const required = appleReach?.entitlements ?? [], appRequired = [...required, ...browserEntitlements({ ...app, widgetTV: tv }, distribution), ...memoryEntitlements({ ...app, widgetTV: tv }), ...carPlayEntitlements({ ...app, widgetTV: tv })];
+   const values = grantEntitlementValues(app, appleReach);
+   // With entries, the app's and the extension's profiles together, each granting the shared groups (LLP 1126.001 WP13).
+   const iosShare = !tv && shareTargetOn(app.manifest.share_target, 'ios');
+diff --git a/host/apple/plist.mjs b/host/apple/plist.mjs
+index eec9d056e..2960d00e7 100644
+--- a/host/apple/plist.mjs
++++ b/host/apple/plist.mjs
+@@ -172,6 +172,16 @@ export const MEMORY_ENTITLEMENT = 'com.apple.developer.kernel.increased-memory-l
+ export const memoryEntitlements = (app) => app.manifest.host?.ios?.increasedMemoryLimit === true
+   && !app.widgetTV && !app.widgetHost && !app.widgetAppId && !app.clipParent ? [MEMORY_ENTITLEMENT] : [];
+ 
++export const CARPLAY_ENTITLEMENT = 'com.apple.developer.carplay-audio';
++
++/** `host.ios.carPlayAudio`'s entitlement: a CarPlay audio scene in the car.
++ * The app's own: not an extension's or an App Clip's, and not tvOS's. Apple
++ * grants it per App ID, so a device build's profile must allow it; the
++ * CarPlay Simulator does not enforce it. Local patch (2026-12-12) ahead of
++ * CarPlay templates' RFC. */
++export const carPlayEntitlements = (app) => app.manifest.host?.ios?.carPlayAudio === true
++  && !app.widgetTV && !app.widgetHost && !app.widgetAppId && !app.clipParent ? [CARPLAY_ENTITLEMENT] : [];
++
+ /** When a downloaded update applies and how often the app checks (`deploy.activate`, `deploy.check.interval`). */
+ export const updateActivation = (app) => ({ ...(app.manifest.deploy?.activate ? { ExactUpdateActivate: app.manifest.deploy.activate } : {}),
+   ...(app.manifest.deploy?.check?.interval != null ? { ExactUpdateCheckInterval: app.manifest.deploy.check.interval } : {}) });
+@@ -438,7 +448,7 @@ export function appleMetadataOwners() {
+     ['ios', ['application-identifier', 'com.apple.developer.team-identifier', 'keychain-access-groups', 'get-task-allow',
+       'com.apple.security.application-groups', 'com.apple.developer.parent-application-identifiers',
+       'com.apple.developer.on-demand-install-capable', 'com.apple.developer.associated-appclip-app-identifiers',
+-      'com.apple.developer.associated-domains', 'com.apple.developer.web-browser', MEMORY_ENTITLEMENT,
++      'com.apple.developer.associated-domains', 'com.apple.developer.web-browser', MEMORY_ENTITLEMENT, CARPLAY_ENTITLEMENT,
+       'com.apple.developer.applesignin', 'com.apple.developer.in-app-payments']],
+     ['macos', ['com.apple.application-identifier', 'com.apple.developer.team-identifier', 'com.apple.security.application-groups',
+       'com.apple.developer.associated-domains', 'keychain-access-groups', 'com.apple.security.app-sandbox',
+diff --git a/scripts/app.schema.json b/scripts/app.schema.json
+index 36b5de203..b91148aac 100644
+--- a/scripts/app.schema.json
++++ b/scripts/app.schema.json
+@@ -827,6 +827,10 @@
+               "type": "boolean",
+               "description": "Opt in to Apple's managed default-browser role for the iOS app. Requires http and https in protocol_handlers and Apple's approval of com.apple.developer.web-browser in its provisioning profile. Extensions, App Clips and tvOS never inherit this role. distribution_only on the pair also limits the entitlement to distributed builds. Absent or false: no browser entitlement and no HTTP/HTTPS registration on iOS."
+             },
++            "carPlayAudio": {
++              "type": "boolean",
++              "description": "Opt in to a CarPlay audio scene: signs com.apple.developer.carplay-audio and declares a CPTemplateApplicationSceneSessionRoleApplication scene whose delegate is the app native module's @objc(CarPlaySceneDelegate) class. Apple must grant the entitlement to the App ID for a real car; the CarPlay Simulator does not enforce it. Extensions, App Clips and tvOS never take it. Absent or false: no CarPlay scene and no entitlement. (Local patch, 2026-12-12: CarPlay templates otherwise await their own RFC.)"
++            },
+             "icon": {
+               "type": "string",
+               "minLength": 1,

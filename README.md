@@ -12,15 +12,18 @@ Step 1 is built: the Exact phone app, the daily picker, Spotify sign-in
 and saved-albums fetch, and the native playback module. Two things are
 **not** done, and both are outside this repo:
 
-1. **CarPlay is dormant.** `modules/apple/CarPlayScene.swift` is the
-   scene (one list item, tap to play), but Exact cannot declare a
-   CarPlay scene or the `com.apple.developer.carplay-audio` entitlement
-   yet — as of 2026-12-12, expo/exact's `rules/DEFERRED.md` says
-   "Templates (CarPlay apps) await their own RFC", `host.ios.entitlements`
-   admits no keys, and Apple-namespace Info.plist keys are refused. The
-   scene compiles with the native module and activates the day Exact
-   grows that support. A real car also needs Apple's entitlement grant,
-   which needs a paid Apple Developer membership.
+1. **CarPlay runs on a local Exact patch.** Exact cannot declare a
+   CarPlay scene yet (expo/exact `rules/DEFERRED.md`: "Templates
+   (CarPlay apps) await their own RFC"), so this repo carries
+   `patches/exact-carplay.patch`: applied to the Exact checkout, it
+   adds a gated `host.ios.carPlayAudio` opt-in (already set in
+   `app.json`) that writes the scene-manifest entry, signs the
+   `com.apple.developer.carplay-audio` entitlement, and routes the
+   CarPlay scene role to this app's `CarPlaySceneDelegate`. Apps that
+   do not opt in are unaffected. With the patch applied, the CarPlay
+   Simulator should show the one-item scene; a real car additionally
+   needs Apple to grant the entitlement to the App ID (paid developer
+   membership). See "Test CarPlay in the simulator" below.
 2. **The Swift has never been compiled.** This was scaffolded in a Linux
    VM with no Xcode. The first iOS build on a Mac is the test.
 
@@ -43,9 +46,13 @@ and saved-albums fetch, and the native playback module. Two things are
   Spotify app's job; Premium gives in-order album playback. If a build
   has no Spotify SDK, playback falls back to the Web API
   (`PUT /me/player/play` on the active device).
-- CarPlay: `modules/apple/CarPlayScene.swift` reads today's album from
-  UserDefaults (written by the `publishToday` native call), so the car
-  needs no TypeScript, network or sign-in. Dormant — see Status.
+- CarPlay: `modules/apple/CarPlayScene.swift` reads today's album (and
+  the non-secret Client ID / redirect URI) from UserDefaults, written
+  by the `publishToday` native call, so the car needs no TypeScript,
+  network or sign-in. The access token is deliberately not stored
+  there, so a CarPlay tap can still fail until the phone app has
+  connected Spotify — see PLAN.md. Activated by the local Exact
+  patch — see Status.
 - Until Spotify is connected, a labelled sample pool rotates so the
   screen and picker work anywhere.
 
@@ -88,6 +95,30 @@ the active device).
 A free Personal Team build expires after 7 days. A paid Apple
 Developer membership ($99/yr) gives year-long development profiles and
 is required before requesting the CarPlay entitlement from Apple.
+Note: a **device** build with `carPlayAudio` on will refuse to sign
+until the provisioning profile actually grants the entitlement —
+that refusal is expected before Apple's grant. The simulator build
+below is the pre-grant test path.
+
+## Test CarPlay in the simulator
+
+The Exact checkout this app builds against must carry the patch
+(`.exact/checkout` is a symlink to the shared checkout — patching it
+is safe for the other apps, the opt-in is per-app):
+
+```sh
+git -C .exact/checkout apply "$PWD/patches/exact-carplay.patch"
+bun exact.mjs ios        # simulator build; open the phone app once
+```
+
+Open the phone app once so `publishToday` writes today's album, then
+in the Simulator app: **I/O → External Displays → CarPlay**. Expect
+the one-item list: "Today: <album>" — artist. Tap it: with no Spotify
+session the tap fails plainly (the scene rendering is what this test
+proves; playback from CarPlay is the next seam, see PLAN.md). Also
+confirm the phone scene still boots normally. If the first patched
+build seems to ignore the patch, Exact's build cache may need a clean
+scratch dir. Reapply the patch after any `bun exact.mjs update`.
 
 ## Verify on the web (works anywhere)
 

@@ -167,6 +167,8 @@ async function resolveToday(
       artist: picked.album.artist,
       uri: picked.album.uri,
       artworkUrl: picked.album.artworkUrl,
+      clientId: SPOTIFY_CLIENT_ID,
+      redirectUri: SPOTIFY_REDIRECT_URI,
     }).catch(() => undefined);
   }
   const status = !fromSpotify ? 'sample' : picked.album ? 'ready' : 'empty';

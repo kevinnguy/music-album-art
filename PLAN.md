@@ -16,17 +16,28 @@ Kevin has Spotify Premium; no paid Apple Developer membership yet
    unit-tested), native module playing via App Remote with a Web API
    fallback. Next: Kevin registers the Spotify app, fills in the
    Client ID, builds on his Mac/iPhone and reports what breaks.
-2. **CarPlay scene activation.** `CarPlayScene.swift` is written but
-   dormant: Exact cannot yet declare the CarPlay scene manifest entry
-   or the `com.apple.developer.carplay-audio` entitlement
-   (expo/exact `rules/DEFERRED.md`: "Templates (CarPlay apps) await
-   their own RFC", checked 2026-12-12). Options when step 1 works:
-   ask Exact for CarPlay template support (feedback note / issue),
-   patch the Exact checkout locally, or post-process the built bundle
-   before signing. Also open: how the scene gets Spotify credentials
-   (client ID, redirect, token) without the phone app's TypeScript.
-   Test in the CarPlay Simulator first — it does not enforce the
-   entitlement.
+2. **CarPlay scene activation (local Exact patch applied 2026-12-12,
+   simulator test pending on Kevin's Mac).** Exact cannot yet declare
+   the CarPlay scene manifest entry or the
+   `com.apple.developer.carplay-audio` entitlement (expo/exact
+   `rules/DEFERRED.md`: "Templates (CarPlay apps) await their own
+   RFC"), so `patches/exact-carplay.patch` adds a gated
+   `host.ios.carPlayAudio` opt-in to the Exact checkout: schema field,
+   scene-manifest entry naming `CarPlaySceneDelegate`, entitlement
+   signing + profile requirement, and an app-delegate branch that
+   dlopens the module artifact and routes the CarPlay role to the
+   delegate. Verified in the VM: the generated Info.plist carries the
+   `CPTemplateApplicationSceneSessionRoleApplication` configuration
+   and the entitlements carry `carplay-audio`, only when opted in.
+   Not verified: Swift compilation, the scene actually connecting in
+   the CarPlay Simulator, and the phone scene beside a second scene
+   role. Credentials seam: Client ID + redirect URI now ride along in
+   UserDefaults via `publishToday` (not secrets); the access token
+   does not, so a tap proves playback only once App Remote holds a
+   session from the phone app — decide later whether the token may
+   be persisted (short-lived bearer token in plaintext defaults) or
+   read from the OAuth store natively. A device build refuses to
+   sign until Apple's grant lands in the profile (expected).
 3. **Apple entitlement + real car.** With a paid developer membership,
    request `com.apple.developer.carplay-audio` (draft below), then
    test in a real car: does a tap in the CarPlay scene reliably start

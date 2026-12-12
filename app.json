@@ -22,7 +22,8 @@
       ],
       "urlSchemes": [
         "musicalbumart"
-      ]
+      ],
+      "carPlayAudio": true
     },
     "web": {}
   },
