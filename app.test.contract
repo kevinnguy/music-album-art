@@ -1,0 +1,37 @@
+test "today's sample album shows with the connect prompt"
+  epoch "2026-12-12T18:00:00Z"
+  time-zone "America/Los_Angeles"
+  clock settle
+  expect text "today-label" == "Today's album"
+  expect tree has "album-title"
+  expect tree has "album-artist"
+  expect text "cycle-note" == "Day 1 of 5 saved albums"
+  expect text "today-message" == "Sample albums — add your Spotify Client ID in config.ts, then connect."
+  expect tree has "connect"
+  expect tree has "play"
+  expect tree has "skip"
+
+test "the same album all day, and skip moves to the next"
+  epoch "2026-12-12T18:00:00Z"
+  time-zone "America/Los_Angeles"
+  clock settle
+  expect text "cycle-note" == "Day 1 of 5 saved albums"
+  tap "skip"
+  clock settle
+  expect text "cycle-note" == "Day 2 of 5 saved albums"
+
+test "playing a sample album explains itself"
+  epoch "2026-12-12T18:00:00Z"
+  time-zone "America/Los_Angeles"
+  clock settle
+  tap "play"
+  clock settle
+  expect text "play-message" == "Connect Spotify first — sample albums cannot play."
+
+test "connect without a Client ID says what to do"
+  epoch "2026-12-12T18:00:00Z"
+  time-zone "America/Los_Angeles"
+  clock settle
+  tap "connect"
+  clock settle
+  expect text "session-problem" == "Add your Spotify Client ID in config.ts first (see README)."

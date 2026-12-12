@@ -1,0 +1,45 @@
+{
+  "host": {
+    "ios": {
+      "backgroundModes": [
+        "audio"
+      ],
+      "deviceFamily": [
+        "iphone"
+      ],
+      "minimumOS": "17.0",
+      "queriesSchemes": [
+        "spotify"
+      ],
+      "swiftPackages": [
+        {
+          "exactVersion": "5.0.1",
+          "products": [
+            "SpotifyiOS"
+          ],
+          "url": "https://github.com/spotify/ios-sdk"
+        }
+      ],
+      "urlSchemes": [
+        "musicalbumart"
+      ]
+    },
+    "web": {}
+  },
+  "deploy": {
+    "store": {
+      "ios": "0",
+      "web": "0"
+    }
+  },
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Music Album Art",
+  "short_name": "Music Album Art",
+  "id": "com.kevinnguy.musicalbumart",
+  "start_url": "/",
+  "display": "standalone",
+  "app": {
+    "id": "com.kevinnguy.musicalbumart",
+    "name": "Music Album Art"
+  }
+}
