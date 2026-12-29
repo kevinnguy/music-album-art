@@ -1,44 +1,31 @@
-<!-- exact:begin (exact new writes this block; bun exact.mjs update rewrites it) -->
-# music-album-art: an Exact app
+# music-album-art: a native Swift iOS app
 
-Run `bun exact.mjs --help` first to create `.exact/checkout`; set `EXACT=<checkout>` if needed.
+Music Album Art: one saved Spotify album a day, shown on the phone
+(SwiftUI) and in CarPlay (one list item, tap to play). Personal use
+only; no App Store release. Playback happens in the Spotify app via
+App Remote, with a Web API fallback. Bundle ID
+`com.kevinnguy.musicalbumart`, iOS 17+, Swift 6 language mode.
 
-`app.contract` is the view, `app.ts` the data module, `app.test.contract` the tests, `app.json`
-the manifest: set `app.name` and `app.id` before building. The app uses Exact at
-`.exact/checkout` by path (`EXACT` overrides it).
+Layout: app sources in `MusicAlbumArt/` (file-system-synchronized
+group — new files there join the target automatically), tests in
+`MusicAlbumArtTests/` (Swift Testing). The only dependency is
+SpotifyiOS 5.0.1 via Swift Package Manager (spotify/ios-sdk).
 
-Start from the nearest pattern: `bun exact.mjs
-pattern` lists them and `pattern <name>` writes one, tested. .exact/checkout/docs/start-here-site.md (a site) or
-.exact/checkout/docs/start-here.md is the only required reading. `bun exact.mjs contract vocab <name>` answers a
-name (none: the card); `bun exact.mjs docs <heading words>` a guide's
-section. Run `bun exact.mjs verify` when the features work, and `verify ios|android` at the end for a
-phone app. When an iPhone app is ready to try, run `bun exact.mjs share` and send its link;
-repeat for each change the person should see. `bun exact.mjs help` lists the verbs, including
-app.json's `"commands"`.
-`bun exact.mjs update` refreshes files. Native verbs (`ios`, `mac`, `linux`, `android`, `windows`)
-name their platform in app.json on first use and build in a generated workspace;
-`update --without <platform>` stops shipping it.
-`bun .exact/checkout/scripts/exact.mjs setup --check` names what a native build lacks (`--platform ios --device` for a phone's: `share`, `ios --device`).
+Rules of the app:
 
-Generated, so don't edit: `exact.mjs` and this block.
+- The picker (`DailyPicker.swift`) is pure and unit-tested; keep it
+  that way. Its FNV-1a hash and seeded shuffle are ported faithfully
+  from the original TypeScript — do not change the algorithm casually,
+  it would reshuffle Kevin's rotation.
+- Sign-in is OAuth PKCE; the Client ID lives in `Config.swift` and no
+  client secret ever goes in this repo. Tokens live in the Keychain.
+- Full albums only in the rotation; Skip is phone-only, never in
+  CarPlay.
+- The CarPlay entitlement (`com.apple.developer.carplay-audio`) makes
+  device builds refuse to sign until Apple grants it. Test order:
+  simulator, then phone with the entitlement temporarily removed,
+  then restore. See README.
 
-## Feedback (required)
-
-When a doc was wrong or missing, a workaround was needed, something took several tries or a
-command confused you, record it: `bun exact.mjs feedback note "<what happened>"`. It attaches
-exact2's commit and the last exit code, never output or code. `bun exact.mjs feedback status` says
-whether notes are sent and whether to keep a diary; under `never`, skip all of this.
-<!-- exact:end -->
-
-## This app
-
-Music Album Art: one saved Spotify album a day, Exact phone app plus a
-native module (`modules/apple/SpotifyPlayer.swift`, App Remote playback;
-`modules/apple/CarPlayScene.swift`, the CarPlay scene, activated by the
-local Exact patch in `patches/exact-carplay.patch` + `host.ios.carPlayAudio`
-in app.json — see PLAN.md; a real car still needs Apple's entitlement
-grant). Sign-in is
-OAuth PKCE via `@exact/oauth`; the Client ID lives in `config.ts` and no
-client secret ever goes in this repo. The picker is pure and unit-tested
-(`picker.ts`, `bun test picker.test.ts`). Swift here is compiled only on
-Kevin's Mac; say plainly what remains untested after a change.
+Swift here is compiled only on Kevin's Mac (this environment has no
+Xcode); say plainly what remains untested after a change. Do not
+commit or push without Kevin's explicit go-ahead.

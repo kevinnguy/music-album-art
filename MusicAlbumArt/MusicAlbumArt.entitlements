@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- CarPlay audio. A device build refuses to sign until Apple grants
+	     this entitlement to the App ID (paid developer membership, request
+	     via the developer portal). The CarPlay Simulator works without the
+	     grant. For a phone test before the grant, temporarily remove this
+	     key, then restore it. See README. -->
+	<key>com.apple.developer.carplay-audio</key>
+	<true/>
+</dict>
+</plist>
