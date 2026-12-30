@@ -169,7 +169,9 @@ final class SpotifyAuth {
             }
             session.presentationContextProvider = presentationProvider
             self.session = session
-            session.start()
+            if !session.start() {
+                continuation.resume(throwing: AuthError.invalidCallback)
+            }
         }
     }
 
@@ -205,10 +207,10 @@ final class SpotifyAuth {
         return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 
-    /// `ASWebAuthenticationSession` asks for the anchor from its own queue;
-    /// the anchor is set on the main actor before the session starts.
+    /// The anchor is set on the main actor before the session starts.
+    @MainActor
     private final class PresentationProvider: NSObject,
-        ASWebAuthenticationPresentationContextProviding, @unchecked Sendable {
+        ASWebAuthenticationPresentationContextProviding {
         var anchor: ASPresentationAnchor = ASPresentationAnchor()
 
         func presentationAnchor(

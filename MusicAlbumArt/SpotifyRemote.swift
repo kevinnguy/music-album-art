@@ -50,9 +50,10 @@ final class SpotifyRemote {
         remote.delegate = delegate
         appRemote = remote
 
-        // Wakes the Spotify app if needed; connecting before driving is the
-        // reliable path, since a cold connect can switch apps. A timeout
-        // keeps a CarPlay tap from hanging if Spotify never answers.
+        // App Remote connect does not wake Spotify; it needs the Spotify
+        // app already running (ideally playing), otherwise the Web API
+        // fallback in AppStore is the path. A timeout keeps a CarPlay tap
+        // from hanging if Spotify never answers.
         return await withCheckedContinuation { continuation in
             pending = (uri, continuation)
             remote.connect()
@@ -68,8 +69,11 @@ final class SpotifyRemote {
     }
 
     private func playNow(_ remote: SPTAppRemote, uri: String) async -> String? {
-        await withCheckedContinuation { continuation in
-            remote.playerAPI?.play(uri) { _, error in
+        guard let playerAPI = remote.playerAPI else {
+            return "Couldn't connect to the Spotify app. Open Spotify, then try again."
+        }
+        return await withCheckedContinuation { continuation in
+            playerAPI.play(uri) { _, error in
                 if let error {
                     continuation.resume(
                         returning:
